@@ -167,20 +167,21 @@ b, strong { font-weight: 500; }
 .eyebrow::after { background: linear-gradient(90deg, var(--gold-line), transparent); }
 
 .hero h1 {
-  margin: 18px 0 18px;
+  margin: 18px 0 20px;
   font-family: var(--font-display);
   font-weight: 200;
-  font-size: clamp(64px, 19vw, 108px);
-  line-height: 0.92;
+  font-size: clamp(40px, 19vw, 100px);
+  font-variation-settings: 'opsz' 100;
+  line-height: 1;
   letter-spacing: -0.03em;
+  white-space: nowrap;
   color: var(--ink);
 }
 
 .hero h1 em {
-  display: block;
   font-style: italic;
   font-weight: 200;
-  padding: 0 0.08em 0.06em;
+  padding: 0 0.08em 0.06em 0.02em;
   background: linear-gradient(100deg, #f8e7c2 0%, #e8c98f 40%, #fff3d6 55%, #c99a58 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -195,7 +196,7 @@ b, strong { font-weight: 500; }
 }
 
 .hero-small { margin-bottom: 30px; }
-.hero-small h1 { font-size: clamp(48px, 13vw, 72px); }
+.hero-small h1 { font-size: clamp(40px, 11vw, 68px); white-space: normal; }
 
 /* ---------- Card ---------- */
 
