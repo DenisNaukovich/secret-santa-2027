@@ -11,7 +11,7 @@ import { $, el, renderWishlist, copyText, personalLink, errorText } from './ui.j
 const STORAGE_KEY = 'secret-santa:codes';
 let drawn = false;
 
-// ---------- Коды, сохранённые на этом устройстве ----------
+// ---------- Codes saved on this device ----------
 
 function loadSaved() {
   try {
@@ -28,7 +28,7 @@ function saveCode(code, name) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
   } catch {
-    // Приватный режим браузера: просто не запоминаем.
+    // Private browsing mode: just don't remember it.
   }
   renderSaved();
 }
@@ -41,7 +41,7 @@ function renderSaved() {
     box.hidden = true;
     return;
   }
-  box.append(el('span', { class: 'saved-label', text: 'На этом устройстве:' }));
+  box.append(el('span', { class: 'saved-label', text: 'On this device:' }));
   for (const item of list) {
     box.append(
       el('button', {
@@ -58,7 +58,7 @@ function renderSaved() {
   box.hidden = false;
 }
 
-// ---------- Вкладки ----------
+// ---------- Tabs ----------
 
 function showTab(name) {
   const isJoin = name === 'join';
@@ -71,7 +71,7 @@ function showTab(name) {
 $('#tab-join').addEventListener('click', () => showTab('join'));
 $('#tab-result').addEventListener('click', () => showTab('result'));
 
-// ---------- Регистрация ----------
+// ---------- Sign-up ----------
 
 function showJoin(view) {
   $('#join-loading').hidden = view !== 'loading';
@@ -94,14 +94,14 @@ $('#join-form').addEventListener('submit', async (event) => {
   errorBox.textContent = '';
 
   if (!name) {
-    errorBox.textContent = 'Напиши своё имя.';
+    errorBox.textContent = 'Please enter your name.';
     nameInput.focus();
     return;
   }
 
   const button = $('#join-submit');
   button.disabled = true;
-  button.textContent = 'Записываем…';
+  button.textContent = 'Signing you up…';
   const code = generateCode();
 
   try {
@@ -113,7 +113,7 @@ $('#join-form').addEventListener('submit', async (event) => {
     showJoin('done');
   } catch (err) {
     console.error(err);
-    // Возможно, пока заполняли форму, организатор провёл жеребьёвку.
+    // The organizer may have run the draw while the form was being filled in.
     if (err.code === 'permission-denied' && (await readDrawn().catch(() => false))) {
       drawn = true;
       showJoin('closed');
@@ -122,13 +122,13 @@ $('#join-form').addEventListener('submit', async (event) => {
     }
   } finally {
     button.disabled = false;
-    button.textContent = 'Я в деле!';
+    button.textContent = "I'm in!";
   }
 });
 
-$('#copy-code').addEventListener('click', () => copyText($('#done-code').textContent, 'Код скопирован'));
+$('#copy-code').addEventListener('click', () => copyText($('#done-code').textContent, 'Code copied'));
 $('#copy-link').addEventListener('click', () =>
-  copyText(personalLink($('#done-code').textContent), 'Ссылка скопирована'),
+  copyText(personalLink($('#done-code').textContent), 'Link copied'),
 );
 $('#join-another').addEventListener('click', () => {
   $('#join-form').reset();
@@ -136,7 +136,7 @@ $('#join-another').addEventListener('click', () => {
   $('#join-name').focus();
 });
 
-// ---------- Результат ----------
+// ---------- Result ----------
 
 let current = null;
 
@@ -152,21 +152,21 @@ async function lookup(rawCode) {
   resetResult();
   const code = normalizeCode(rawCode);
   if (!code) {
-    $('#result-error').textContent = 'Код выглядит как XXXX-XXXX: 8 букв и цифр. Проверь, нет ли опечатки.';
+    $('#result-error').textContent = 'Codes look like XXXX-XXXX: 8 letters and digits. Check for typos.';
     return;
   }
   $('#code-input').value = code;
 
   const button = $('#code-submit');
   button.disabled = true;
-  button.textContent = 'Ищем…';
+  button.textContent = 'Checking…';
   try {
     const [person, assignment] = await Promise.all([
       getDoc(doc(db, 'participants', code)),
       getDoc(doc(db, 'assignments', code)),
     ]);
     if (!person.exists()) {
-      $('#result-error').textContent = 'Такого кода нет. Проверь буквы или спроси код у организатора.';
+      $('#result-error').textContent = "There's no such code. Check the letters or ask the organizer for your code.";
       return;
     }
     const name = person.data().name;
@@ -186,7 +186,7 @@ async function lookup(rawCode) {
     $('#result-error').textContent = errorText(err);
   } finally {
     button.disabled = false;
-    button.textContent = 'Открыть';
+    button.textContent = 'Open';
   }
 }
 
@@ -196,7 +196,7 @@ function reveal() {
   const box = $('#reveal-wishlist');
   const wish = (current.recipientWishlist || '').trim();
   box.replaceChildren(
-    wish ? renderWishlist(wish) : el('p', { class: 'muted', text: 'Вишлиста нет. Придётся включить фантазию ✨' }),
+    wish ? renderWishlist(wish) : el('p', { class: 'muted', text: 'No wishlist, so time to get creative ✨' }),
   );
   const gift = $('#gift-open');
   gift.classList.add('open');
@@ -213,12 +213,12 @@ $('#code-form').addEventListener('submit', (event) => {
 });
 $('#gift-open').addEventListener('click', reveal);
 
-// ---------- Старт ----------
+// ---------- Start ----------
 
 async function init() {
   renderSaved();
 
-  // Личная ссылка вида .../#code=XXXX-XXXX сразу открывает результат.
+  // A personal link like .../#code=XXXX-XXXX opens the result right away.
   const hashCode = new URLSearchParams(location.hash.slice(1)).get('code');
   if (hashCode) {
     history.replaceState(null, '', location.pathname + location.search);

@@ -1,4 +1,4 @@
-// Мелкие помощники для интерфейса. Пользовательский текст вставляется только через textContent.
+// Small UI helpers. User-provided text is only ever inserted via textContent.
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -18,7 +18,7 @@ export function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-// Текст вишлиста: переносы строк сохраняются (CSS), ссылки становятся кликабельными.
+// Wishlist text: line breaks are kept (via CSS), links become clickable.
 export function renderWishlist(text) {
   const box = el('div', { class: 'wishlist-text' });
   const urlRe = /(https?:\/\/[^\s<>"']+)/g;
@@ -46,7 +46,7 @@ export function toast(message) {
   toastTimer = setTimeout(() => node.classList.remove('show'), 2200);
 }
 
-export async function copyText(text, doneMessage = 'Скопировано') {
+export async function copyText(text, doneMessage = 'Copied') {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -62,7 +62,7 @@ export async function copyText(text, doneMessage = 'Скопировано') {
   toast(doneMessage);
 }
 
-// Ссылка, по которой участник сразу попадает на свой результат.
+// A link that takes a participant straight to their result.
 export function personalLink(code) {
   const base = new URL('./', location.href);
   return `${base.href}#code=${code}`;
@@ -71,22 +71,18 @@ export function personalLink(code) {
 export function errorText(err) {
   const code = err && err.code;
   if (code === 'permission-denied') {
-    return 'Нет доступа к базе. Если ты организатор — проверь, что правила Firestore опубликованы.';
+    return "No access to the database. If you're the organizer, check that the Firestore rules are published.";
   }
-  if (code === 'unavailable') return 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.';
-  if (code === 'not-found') return 'База Firestore не найдена. Её нужно создать в Firebase Console.';
-  return 'Что-то пошло не так. Попробуй ещё раз чуть позже.';
+  if (code === 'unavailable') return "Can't reach the server. Check your connection and try again.";
+  if (code === 'not-found') return 'Firestore database not found. Create it in the Firebase console.';
+  return 'Something went wrong. Please try again in a moment.';
 }
 
 export function formatDate(ts) {
   if (!ts || typeof ts.toDate !== 'function') return '';
-  return ts.toDate().toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return ts.toDate().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-export function plural(n, one, few, many) {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
+export function plural(n, one, many) {
+  return n === 1 ? one : many;
 }

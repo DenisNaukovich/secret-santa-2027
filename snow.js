@@ -1,4 +1,4 @@
-// Лёгкий снегопад на фоне. Выключается, если в системе включено «уменьшить движение».
+// Gentle snowfall in the background. Turned off when the system asks for reduced motion.
 const canvas = document.getElementById('snow');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -16,22 +16,23 @@ if (canvas && !reduceMotion) {
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // На телефонах resize срабатывает при прокрутке (прячется адресная строка),
-    // поэтому снежинки не пересоздаём, а только добавляем или убираем лишние.
-    const count = Math.round(Math.min(140, (width * height) / 9000));
+    // On phones, resize fires while scrolling (the address bar hides),
+    // so flakes are not recreated, only added or trimmed.
+    const count = Math.round(Math.min(120, (width * height) / 11000));
     while (flakes.length < count) flakes.push(makeFlake(true));
     flakes.length = count;
   }
 
   function makeFlake(anywhere) {
-    const r = Math.random() * 2.2 + 0.6;
+    const r = Math.random() * 1.6 + 0.4;
     return {
       x: Math.random() * width,
       y: anywhere ? Math.random() * height : -10,
       r,
-      speed: r * 0.35 + Math.random() * 0.3,
+      speed: r * 0.3 + Math.random() * 0.25,
       drift: Math.random() * Math.PI * 2,
-      alpha: Math.random() * 0.5 + 0.35,
+      twinkle: Math.random() * Math.PI * 2,
+      alpha: Math.random() * 0.45 + 0.3,
     };
   }
 
@@ -39,13 +40,15 @@ if (canvas && !reduceMotion) {
     if (!running) return;
     ctx.clearRect(0, 0, width, height);
     for (const f of flakes) {
-      f.drift += 0.01;
+      f.drift += 0.008;
+      f.twinkle += 0.03;
       f.y += f.speed;
-      f.x += Math.sin(f.drift) * 0.35;
+      f.x += Math.sin(f.drift) * 0.3;
       if (f.y > height + 5) Object.assign(f, makeFlake(false));
+      const a = f.alpha * (0.75 + 0.25 * Math.sin(f.twinkle));
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,255,255,${f.alpha})`;
+      ctx.fillStyle = `rgba(255, 250, 240, ${a})`;
       ctx.fill();
     }
     requestAnimationFrame(tick);

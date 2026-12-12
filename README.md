@@ -1,57 +1,58 @@
-# 🎁 Тайный Санта
+# 🎁 Secret Santa
 
-Сайт для жеребьёвки Тайного Санты среди друзей. Работает на бесплатном GitHub Pages, данные хранятся в Firebase (Firestore).
+A site for drawing Secret Santa names among friends. It runs on free GitHub Pages and stores data in Firebase (Firestore).
 
-- **Главная страница** (`index.html`): друг вводит имя и, если хочет, вишлист и получает личный код вида `K7QX-M3PA`. По этому коду он потом узнаёт, кому дарит подарок.
-- **Панель организатора** (`admin.html`): вход через Google, пускает только аккаунт организатора. Там видно список участников с их кодами и есть кнопка «Раскинуть Сант». Кто кому дарит, панель не показывает.
+- **Home page** (`index.html`): a friend enters their name and, optionally, a wishlist, and gets a personal code like `K7QX-M3PA`. Later they use this code to find out who they're giving a gift to.
+- **Organizer panel** (`admin.html`): Google sign-in that lets in only the organizer's account. It shows the list of participants with their codes and a "Draw names" button. It never shows who gives to whom.
 
-## Как провести игру
+## Running the game
 
-1. Отправь друзьям ссылку на главную страницу. Организатор тоже регистрируется там как обычный участник.
-2. Открой `admin.html` и войди через Google. Участники появляются в списке сразу, обновлять страницу не нужно.
-3. Если кто-то записался дважды или по ошибке, удали лишнюю запись кнопкой «Удалить».
-4. Когда все записались, нажми **«Раскинуть Сант»**. Регистрация закроется, и каждый по своему коду увидит, кому дарит, и вишлист этого человека.
-5. **Кто-то забыл код?** В админке у каждого участника есть кнопки «Копировать код» и «Копировать ссылку». Ссылка сразу открывает его результат.
-6. **Нужно добавить человека после жеребьёвки?** Нажми «Сбросить жеребьёвку». Регистрация откроется снова, человек запишется, и ты раскинешь Сант заново. Пары при этом поменяются у всех.
+1. Send your friends the link to the home page. The organizer signs up there too, like any other participant.
+2. Open `admin.html` and sign in with Google. Participants appear in the list right away, no need to refresh.
+3. If someone signed up twice or by mistake, delete the extra entry with "Remove".
+4. When everyone has signed up, press **"Draw names"**. Sign-ups close, and everyone can use their code to see who they're giving to, along with that person's wishlist.
+5. **Someone forgot their code?** Each participant in the panel has "Copy code" and "Copy link" buttons. The link opens their result directly.
+6. **Need to add someone after the draw?** Press "Reset the draw". Sign-ups reopen, the person signs up, and you draw again. Everyone's matches will change.
 
-## Как устроена жеребьёвка
+## How the draw works
 
-Участники случайно перемешиваются (через `crypto.getRandomValues`) и выстраиваются в один круг, где каждый дарит следующему. Поэтому никто не вытянет сам себя, а при трёх и больше участниках не бывает пар «дарим друг другу».
+Participants are shuffled at random (with `crypto.getRandomValues`) and arranged in a single circle where everyone gives to the next person. So no one draws themselves, and with three or more participants no two people just swap gifts.
 
-## Про безопасность
+## Security
 
-- `apiKey` в `firebase.js` не секретный, у Firebase так задумано. Данные защищают правила Firestore:
-  - записаться может кто угодно, но только до жеребьёвки и только с именем до 40 символов и вишлистом до 1000;
-  - список участников с кодами видит только организатор;
-  - результат можно открыть, только зная личный код (вариантов около триллиона, подобрать нереально);
-  - провести или сбросить жеребьёвку и удалить участника может только организатор.
-- Email организатора записан только в правилах Firestore. В коде сайта его нет, поэтому файл `firestore.rules` в репозиторий не выкладывается.
-- Пары в админке не показываются. Но технически организатор знает все коды и имеет доступ к Firebase Console, так что сюрприз для него держится на честном слове.
+- The `apiKey` in `firebase.js` isn't a secret; that's how Firebase is designed. In Google Cloud the key is also restricted to this site's domains. The data is protected by Firestore rules:
+  - anyone can sign up, but only before the draw, with a name up to 40 characters and a wishlist up to 1000;
+  - only the organizer can see the list of participants with their codes;
+  - a result can only be opened with the personal code (about a trillion combinations, guessing is impractical);
+  - only the organizer can run or reset the draw and remove participants.
+- The organizer's email lives only in the Firestore rules. It isn't in the site's code, which is why `firestore.rules` is not published in the repository.
+- The panel never shows the matches. Technically the organizer knows every code and has access to the Firebase console, so the surprise for them relies on the honor system.
 
-## Если понадобится настроить заново
+## Setting it up again
 
-1. Firebase Console → Firestore Database → **Rules**: вставить содержимое локального `firestore.rules` и нажать **Publish**. Чтобы сменить организатора, поменяй в нём email и опубликуй заново.
-2. Authentication → Sign-in method: включён **Google**.
-3. Authentication → Settings → **Authorized domains**: добавлен домен `ЛОГИН.github.io`.
-4. GitHub: репозиторий публичный, Settings → **Pages** → Deploy from a branch → `main`, `/ (root)`.
+1. Firebase console → Firestore Database → **Rules**: paste the contents of the local `firestore.rules` and press **Publish**. To change the organizer, change the email in it and publish again.
+2. Authentication → Sign-in method: **Google** is enabled.
+3. Authentication → Settings → **Authorized domains**: the `USERNAME.github.io` domain is added.
+4. Google Cloud → APIs and services → Credentials → Browser key: **Websites** restriction with `https://USERNAME.github.io/*`, `https://PROJECT-ID.firebaseapp.com/*` and `http://localhost/*`.
+5. GitHub: the repository is public, Settings → **Pages** → Deploy from a branch → `main`, `/ (root)`.
 
-## Проверить у себя на компьютере
+## Running it locally
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Затем открой http://localhost:8000.
+Then open http://localhost:8000 (use `localhost`, not `127.0.0.1`: the API key only accepts the domains listed above).
 
-## Файлы
+## Files
 
-| Файл | Что это |
+| File | What it is |
 | --- | --- |
-| `index.html` | главная: регистрация и «Кому я дарю» |
-| `admin.html` | панель организатора |
-| `style.css` | оформление |
-| `firebase.js` | подключение к Firebase |
-| `app.js` | логика главной страницы |
-| `admin.js` | логика панели организатора |
-| `draw.js` | генерация кодов и жеребьёвка |
-| `ui.js`, `snow.js` | помощники интерфейса и снегопад |
+| `index.html` | home page: sign-up and "My giftee" |
+| `admin.html` | organizer panel |
+| `style.css` | styles |
+| `firebase.js` | Firebase connection |
+| `app.js` | home page logic |
+| `admin.js` | organizer panel logic |
+| `draw.js` | code generation and the draw |
+| `ui.js`, `snow.js` | UI helpers and snowfall |

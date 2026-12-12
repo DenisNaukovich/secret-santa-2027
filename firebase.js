@@ -1,6 +1,7 @@
-// Подключение к Firebase. Эти ключи публичные по задумке Firebase:
-// доступ к данным защищают правила Firestore, а не секретность apiKey.
-// Email организатора записан только в правилах Firestore, в коде сайта его нет.
+// Firebase connection. These keys are public by Firebase's design:
+// the data is protected by Firestore rules, not by keeping apiKey secret.
+// The key is also restricted to this site's domains in Google Cloud.
+// The organizer's email lives only in the Firestore rules, not in the site's code.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
 import { getFirestore } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 

@@ -1,74 +1,78 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Тайный Санта · организатор</title>
+  <title>Secret Santa · Organizer</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#0a1430">
+  <meta name="theme-color" content="#070b16">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎅</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@1,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400&family=Fraunces:ital,opsz,wght@0,9..144,100..500;1,9..144,100..500&family=Jost:wght@200..500&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
   <canvas id="snow" aria-hidden="true"></canvas>
 
   <main class="page page-wide">
     <header class="hero hero-small">
-      <p class="eyebrow">Тайный Санта</p>
-      <h1>Панель организатора</h1>
+      <p class="eyebrow">Secret Santa</p>
+      <h1>Organizer <em>panel</em></h1>
     </header>
 
     <section class="card">
-      <p class="muted center" id="auth-loading">Проверяем вход…</p>
+      <p class="muted center" id="auth-loading">Checking sign-in…</p>
 
       <div id="auth-signin" class="state-box" hidden>
-        <p class="state-title">Только для организатора</p>
-        <p class="muted">Войди Google-аккаунтом организатора, чтобы увидеть участников и провести жеребьёвку.</p>
+        <p class="state-title">Organizer only</p>
+        <p class="muted">Sign in with the organizer's Google account to see participants and run the draw.</p>
         <p class="error" id="auth-error" role="alert"></p>
-        <button type="button" class="btn btn-primary" id="btn-signin" style="margin-top:16px">Войти через Google</button>
+        <button type="button" class="btn btn-primary btn-signin" id="btn-signin">Sign in with Google</button>
       </div>
 
       <div id="auth-denied" class="state-box" hidden>
-        <p class="state-title">Нет доступа</p>
-        <p class="muted">Аккаунт <b id="denied-email"></b> не организатор этой игры.</p>
-        <button type="button" class="link-btn" id="btn-signout-denied">Войти другим аккаунтом</button>
+        <p class="state-title">No access</p>
+        <p class="muted">The account <b id="denied-email"></b> isn't the organizer of this game.</p>
+        <button type="button" class="link-btn" id="btn-signout-denied">Use another account</button>
       </div>
 
       <div id="admin" hidden>
         <div class="admin-bar">
-          <span>Вы вошли как <b id="admin-email"></b></span>
-          <button type="button" class="link-btn" id="btn-signout">Выйти</button>
+          <span>Signed in as <b id="admin-email"></b></span>
+          <button type="button" class="link-btn" id="btn-signout">Sign out</button>
         </div>
 
         <div class="stats">
           <div class="stat">
             <span class="stat-value" id="stat-count">—</span>
-            <span class="stat-label" id="stat-count-label">участников</span>
+            <span class="stat-label" id="stat-count-label">participants</span>
           </div>
           <div class="stat">
             <span class="stat-value" id="stat-status">—</span>
-            <span class="stat-label" id="stat-status-label">статус</span>
+            <span class="stat-label" id="stat-status-label">status</span>
           </div>
         </div>
 
         <p class="warn" id="mismatch" hidden></p>
         <p class="error" id="admin-error" role="alert"></p>
 
-        <button type="button" class="btn btn-primary btn-big" id="btn-draw" disabled>🎲 Раскинуть Сант</button>
+        <button type="button" class="btn btn-primary btn-big" id="btn-draw" disabled>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.4 2.4M15.3 15.3l2.4 2.4M6.3 17.7l2.4-2.4M15.3 8.7l2.4-2.4"/></svg>
+          Draw names
+        </button>
         <p class="hint center" id="draw-hint"></p>
-        <button type="button" class="btn btn-danger-ghost" id="btn-reset" hidden>Сбросить жеребьёвку</button>
+        <button type="button" class="btn btn-danger-ghost" id="btn-reset" hidden>Reset the draw</button>
 
-        <h2 class="section-title">Участники</h2>
-        <p class="muted" id="list-empty">Пока никто не записался. Отправь друзьям ссылку на главную страницу.</p>
+        <h2 class="section-title">Participants</h2>
+        <p class="muted" id="list-empty">No one has signed up yet. Send your friends the link to the home page.</p>
         <ol class="people" id="list"></ol>
       </div>
     </section>
 
     <footer class="foot">
-      <a href="./">← На главную</a>
+      <a href="./">← Back to home</a>
     </footer>
   </main>
 
@@ -76,8 +80,8 @@
     <p class="dialog-title" id="confirm-title"></p>
     <p class="dialog-text" id="confirm-text"></p>
     <div class="dialog-actions">
-      <button type="button" class="btn btn-soft" id="confirm-cancel">Отмена</button>
-      <button type="button" class="btn btn-primary" id="confirm-ok">Да</button>
+      <button type="button" class="btn btn-soft" id="confirm-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirm-ok">Yes</button>
     </div>
   </dialog>
 

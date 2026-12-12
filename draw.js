@@ -1,6 +1,6 @@
-// Чистая логика без Firebase, чтобы её можно было проверить отдельно.
+// Pure logic with no Firebase, so it can be tested on its own.
 
-// Алфавит без похожих символов (нет I, O, 0, 1). 32 символа: байт % 32 даёт равномерное распределение.
+// Alphabet without look-alike characters (no I, O, 0, 1). 32 symbols, so byte % 32 is uniform.
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_PATTERN = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
 
@@ -11,7 +11,7 @@ export function generateCode() {
   return `${chars.slice(0, 4).join('')}-${chars.slice(4).join('')}`;
 }
 
-// Приводит введённый код к виду XXXX-XXXX: регистр, пробелы, дефисы — неважно.
+// Normalizes an entered code to XXXX-XXXX: case, spaces and dashes don't matter.
 export function normalizeCode(raw) {
   const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (clean.length !== 8) return null;
@@ -19,7 +19,7 @@ export function normalizeCode(raw) {
   return CODE_PATTERN.test(code) ? code : null;
 }
 
-// Случайное целое в [0, max) без смещения.
+// Unbiased random integer in [0, max).
 function randomInt(max) {
   const buf = new Uint32Array(1);
   const limit = Math.floor(0x100000000 / max) * max;
@@ -40,10 +40,10 @@ export function shuffle(list) {
   return a;
 }
 
-// Перемешиваем и замыкаем в один круг: каждый дарит следующему.
-// Так никто не вытянет сам себя, и (при 3+ участниках) не бывает пар «дарим друг другу».
+// Shuffle and close into a single circle: everyone gives to the next person.
+// No one draws themselves, and (with 3+ participants) no two people just swap gifts.
 export function makePairs(participants) {
-  if (participants.length < 2) throw new Error('Нужно хотя бы 2 участника');
+  if (participants.length < 2) throw new Error('Need at least 2 participants');
   const order = shuffle(participants);
   return order.map((giver, i) => ({ giver, receiver: order[(i + 1) % order.length] }));
 }

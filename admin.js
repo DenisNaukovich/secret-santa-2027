@@ -29,7 +29,7 @@ let gameState = { drawn: false };
 let unsubscribers = [];
 let busy = false;
 
-// ---------- Вход ----------
+// ---------- Sign-in ----------
 
 function showAuth(view) {
   $('#auth-loading').hidden = view !== 'loading';
@@ -44,13 +44,13 @@ function authErrorText(err) {
     case 'auth/cancelled-popup-request':
       return '';
     case 'auth/popup-blocked':
-      return 'Браузер заблокировал окно входа. Разреши всплывающие окна для этого сайта и попробуй снова.';
+      return 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.';
     case 'auth/unauthorized-domain':
-      return `Домен ${location.hostname} не разрешён. Добавь его в Firebase → Authentication → Settings → Authorized domains.`;
+      return `The domain ${location.hostname} isn't authorized. Add it in Firebase → Authentication → Settings → Authorized domains.`;
     case 'auth/operation-not-allowed':
-      return 'Вход через Google выключен. Включи его в Firebase → Authentication → Sign-in method.';
+      return 'Google sign-in is turned off. Enable it in Firebase → Authentication → Sign-in method.';
     default:
-      return 'Не получилось войти. Попробуй ещё раз.';
+      return "Couldn't sign in. Please try again.";
   }
 }
 
@@ -76,14 +76,14 @@ onAuthStateChanged(auth, (user) => {
     return;
   }
 
-  // Кто организатор, решают правила Firestore: если список участников
-  // прочитать не дали, значит этот аккаунт не организатор.
-  $('#auth-loading').textContent = 'Проверяем доступ…';
+  // The Firestore rules decide who the organizer is: if this account
+  // isn't allowed to list participants, it isn't the organizer.
+  $('#auth-loading').textContent = 'Checking access…';
   showAuth('loading');
   subscribe(user);
 });
 
-// ---------- Данные ----------
+// ---------- Data ----------
 
 function showDataError(err) {
   console.error(err);
@@ -109,7 +109,7 @@ function subscribe(user) {
       (err) => {
         if (!admitted && err.code === 'permission-denied') {
           console.error(err);
-          $('#denied-email').textContent = user.email || 'без email';
+          $('#denied-email').textContent = user.email || 'no email';
           showAuth('denied');
           return;
         }
@@ -128,26 +128,26 @@ function subscribe(user) {
   );
 }
 
-// ---------- Отрисовка ----------
+// ---------- Rendering ----------
 
 function render() {
   const drawn = gameState.drawn === true;
   const n = people.length;
 
   $('#stat-count').textContent = String(n);
-  $('#stat-count-label').textContent = plural(n, 'участник', 'участника', 'участников');
+  $('#stat-count-label').textContent = plural(n, 'participant', 'participants');
 
   const status = $('#stat-status');
-  status.textContent = drawn ? 'Проведена' : 'Открыта';
+  status.textContent = drawn ? 'Done' : 'Open';
   status.className = `stat-value ${drawn ? 'ok' : 'open'}`;
   const when = formatDate(gameState.drawnAt);
-  $('#stat-status-label').textContent = drawn ? `жеребьёвка${when ? ` · ${when}` : ''}` : 'регистрация';
+  $('#stat-status-label').textContent = drawn ? `draw${when ? ` · ${when}` : ''}` : 'sign-ups';
 
   const mismatch = $('#mismatch');
   if (drawn && typeof gameState.count === 'number' && gameState.count !== n) {
     mismatch.textContent =
-      `В жеребьёвке было ${gameState.count}, а сейчас в списке ${n}. ` +
-      'Кто-то остался без пары: сбрось жеребьёвку и раскинь Сант заново.';
+      `The draw included ${gameState.count}, but the list now has ${n}. ` +
+      'Someone is left without a match: reset the draw and run it again.';
     mismatch.hidden = false;
   } else {
     mismatch.hidden = true;
@@ -161,13 +161,15 @@ function render() {
 
   let hint;
   if (drawn) {
-    hint = 'Санты распределены. Каждый узнает своего получателя по личному коду на главной. Ты тоже: пары не видны даже здесь.';
+    hint =
+      'Santas are assigned. Everyone finds out their giftee with their personal code on the home page. ' +
+      "So do you: matches aren't shown even here.";
   } else if (n < 2) {
-    hint = 'Нужно хотя бы 2 участника.';
+    hint = 'You need at least 2 participants.';
   } else if (n === 2) {
-    hint = 'Двое участников просто подарят подарки друг другу.';
+    hint = 'With two participants, they simply give gifts to each other.';
   } else {
-    hint = 'После жеребьёвки регистрация закроется. Пары не увидит никто, даже ты.';
+    hint = 'Sign-ups close after the draw. No one will see the matches, not even you.';
   }
   $('#draw-hint').textContent = hint;
 
@@ -179,14 +181,19 @@ function renderPerson(p, index, drawn) {
   return el(
     'li',
     { class: 'person' },
-    el('span', { class: 'person-name' }, el('span', { class: 'person-num', text: `${index + 1}.` }), p.name),
+    el(
+      'span',
+      { class: 'person-name' },
+      el('span', { class: 'person-num', text: String(index + 1).padStart(2, '0') }),
+      p.name,
+    ),
     drawn
       ? null
       : el('button', {
           type: 'button',
           class: 'icon-btn',
-          'aria-label': `Удалить ${p.name}`,
-          text: 'Удалить',
+          'aria-label': `Remove ${p.name}`,
+          text: 'Remove',
           onclick: () => removePerson(p),
         }),
     el(
@@ -196,21 +203,21 @@ function renderPerson(p, index, drawn) {
       el('button', {
         type: 'button',
         class: 'mini-btn',
-        text: 'Копировать код',
-        onclick: () => copyText(p.code, `Код ${p.name} скопирован`),
+        text: 'Copy code',
+        onclick: () => copyText(p.code, `${p.name}'s code copied`),
       }),
       el('button', {
         type: 'button',
         class: 'mini-btn',
-        text: 'Копировать ссылку',
-        onclick: () => copyText(personalLink(p.code), `Ссылка для ${p.name} скопирована`),
+        text: 'Copy link',
+        onclick: () => copyText(personalLink(p.code), `Link for ${p.name} copied`),
       }),
     ),
-    el('p', { class: p.wishlist ? 'person-wish' : 'person-wish empty', text: p.wishlist || 'без вишлиста' }),
+    el('p', { class: p.wishlist ? 'person-wish' : 'person-wish empty', text: p.wishlist || 'no wishlist' }),
   );
 }
 
-// ---------- Подтверждение ----------
+// ---------- Confirmation ----------
 
 function ask(title, text, okLabel) {
   const dialog = $('#confirm');
@@ -243,29 +250,29 @@ async function withBusy(task) {
   }
 }
 
-// ---------- Действия ----------
+// ---------- Actions ----------
 
 async function removePerson(p) {
-  const ok = await ask(`Удалить ${p.name}?`, `Код ${p.code} перестанет работать. Это нельзя отменить.`, 'Удалить');
+  const ok = await ask(`Remove ${p.name}?`, `Code ${p.code} will stop working. This can't be undone.`, 'Remove');
   if (!ok) return;
   await withBusy(async () => {
     await deleteDoc(doc(db, 'participants', p.code));
-    toast(`${p.name} удалён(а) из списка`);
+    toast(`${p.name} was removed from the list`);
   });
 }
 
 $('#btn-draw').addEventListener('click', async () => {
   const n = people.length;
   const ok = await ask(
-    'Раскинуть Сант?',
-    `${n} ${plural(n, 'участник получит', 'участника получат', 'участников получат')} своих подопечных. ` +
-      'Регистрация закроется. Кто кому дарит, не увидит никто, даже ты.',
-    'Раскинуть',
+    'Draw names?',
+    `${n} ${plural(n, 'participant', 'participants')} will each get someone to give a gift to. ` +
+      "Sign-ups will close. No one will see who's giving to whom, not even you.",
+    'Draw',
   );
   if (!ok) return;
 
   await withBusy(async () => {
-    // Берём свежий список прямо перед жеребьёвкой.
+    // Take a fresh list right before the draw.
     const snap = await getDocs(collection(db, 'participants'));
     const list = snap.docs.map((d) => ({ code: d.id, name: d.data().name, wishlist: d.data().wishlist || '' }));
     const pairs = makePairs(list);
@@ -280,16 +287,16 @@ $('#btn-draw').addEventListener('click', async () => {
     }
     batch.set(doc(db, 'meta', 'state'), { drawn: true, drawnAt: serverTimestamp(), count: pairs.length });
     await batch.commit();
-    toast('Готово! Санты распределены 🎅');
+    toast('Done! Santas are assigned 🎅');
   });
 });
 
 $('#btn-reset').addEventListener('click', async () => {
   const ok = await ask(
-    'Сбросить жеребьёвку?',
-    'Все пары удалятся, а регистрация снова откроется. Новая жеребьёвка даст другие пары: ' +
-      'если кто-то уже посмотрел результат, ему выпадет другой человек.',
-    'Сбросить',
+    'Reset the draw?',
+    'All matches will be deleted and sign-ups will reopen. A new draw gives new matches: ' +
+      'anyone who already saw their result will get a different person.',
+    'Reset',
   );
   if (!ok) return;
 
@@ -299,6 +306,6 @@ $('#btn-reset').addEventListener('click', async () => {
     snap.forEach((d) => batch.delete(d.ref));
     batch.set(doc(db, 'meta', 'state'), { drawn: false, count: 0, resetAt: serverTimestamp() });
     await batch.commit();
-    toast('Жеребьёвка сброшена, регистрация открыта');
+    toast('Draw reset. Sign-ups are open again');
   });
 });
