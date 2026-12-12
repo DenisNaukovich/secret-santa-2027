@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тайный Санта · организатор</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a1430">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎅</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@1,700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <main class="page page-wide">
+    <header class="hero hero-small">
+      <p class="eyebrow">Тайный Санта</p>
+      <h1>Панель организатора</h1>
+    </header>
+
+    <section class="card">
+      <p class="muted center" id="auth-loading">Проверяем вход…</p>
+
+      <div id="auth-signin" class="state-box" hidden>
+        <p class="state-title">Только для организатора</p>
+        <p class="muted">Войди Google-аккаунтом организатора, чтобы увидеть участников и провести жеребьёвку.</p>
+        <p class="error" id="auth-error" role="alert"></p>
+        <button type="button" class="btn btn-primary" id="btn-signin" style="margin-top:16px">Войти через Google</button>
+      </div>
+
+      <div id="auth-denied" class="state-box" hidden>
+        <p class="state-title">Нет доступа</p>
+        <p class="muted">Аккаунт <b id="denied-email"></b> не организатор этой игры.</p>
+        <button type="button" class="link-btn" id="btn-signout-denied">Войти другим аккаунтом</button>
+      </div>
+
+      <div id="admin" hidden>
+        <div class="admin-bar">
+          <span>Вы вошли как <b id="admin-email"></b></span>
+          <button type="button" class="link-btn" id="btn-signout">Выйти</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-value" id="stat-count">—</span>
+            <span class="stat-label" id="stat-count-label">участников</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-status">—</span>
+            <span class="stat-label" id="stat-status-label">статус</span>
+          </div>
+        </div>
+
+        <p class="warn" id="mismatch" hidden></p>
+        <p class="error" id="admin-error" role="alert"></p>
+
+        <button type="button" class="btn btn-primary btn-big" id="btn-draw" disabled>🎲 Раскинуть Сант</button>
+        <p class="hint center" id="draw-hint"></p>
+        <button type="button" class="btn btn-danger-ghost" id="btn-reset" hidden>Сбросить жеребьёвку</button>
+
+        <h2 class="section-title">Участники</h2>
+        <p class="muted" id="list-empty">Пока никто не записался. Отправь друзьям ссылку на главную страницу.</p>
+        <ol class="people" id="list"></ol>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <a href="./">← На главную</a>
+    </footer>
+  </main>
+
+  <dialog id="confirm">
+    <p class="dialog-title" id="confirm-title"></p>
+    <p class="dialog-text" id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-soft" id="confirm-cancel">Отмена</button>
+      <button type="button" class="btn btn-primary" id="confirm-ok">Да</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="snow.js"></script>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

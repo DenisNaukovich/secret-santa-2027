@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тайный Санта</title>
+  <meta name="description" content="Запишись в Тайного Санту и узнай, кому даришь подарок.">
+  <meta name="theme-color" content="#0a1430">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@1,700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <main class="page">
+    <header class="hero">
+      <svg class="ornament" viewBox="0 0 64 80" aria-hidden="true">
+        <line x1="32" y1="0" x2="32" y2="14" stroke="#d8a640" stroke-width="1.5"/>
+        <rect x="25" y="12" width="14" height="9" rx="2" fill="#d8a640"/>
+        <circle cx="32" cy="48" r="27" fill="#b3262e"/>
+        <path d="M7 44 Q32 36 57 44" stroke="#d8a640" stroke-width="3" fill="none"/>
+        <path d="M6 54 Q32 62 58 54" stroke="#d8a640" stroke-width="3" fill="none"/>
+        <circle cx="22" cy="38" r="5" fill="#fff" opacity=".35"/>
+      </svg>
+      <p class="eyebrow">Новый год · 2027</p>
+      <h1>Тайный Санта</h1>
+      <p class="sub">Запишись, оставь вишлист, а после жеребьёвки узнаешь, кому даришь подарок.</p>
+    </header>
+
+    <section class="card">
+      <div class="tabs" role="tablist" aria-label="Разделы">
+        <button type="button" class="tab" role="tab" id="tab-join" aria-controls="panel-join" aria-selected="true">Участвовать</button>
+        <button type="button" class="tab" role="tab" id="tab-result" aria-controls="panel-result" aria-selected="false">Кому я дарю</button>
+      </div>
+
+      <!-- Регистрация -->
+      <div class="panel" id="panel-join" role="tabpanel" aria-labelledby="tab-join">
+        <p class="muted center" id="join-loading">Загружаем…</p>
+
+        <form id="join-form" hidden novalidate>
+          <label class="field">
+            <span class="label">Как тебя зовут?</span>
+            <input id="join-name" name="name" type="text" maxlength="40" autocomplete="name" placeholder="Например, Маша Иванова" required>
+            <span class="hint">Имя увидит твой Тайный Санта: напиши так, чтобы тебя узнали.</span>
+          </label>
+          <label class="field">
+            <span class="label">Вишлист <span class="optional">необязательно</span></span>
+            <textarea id="join-wishlist" name="wishlist" rows="4" maxlength="1000" placeholder="Что бы ты хотел получить? Можно вставить ссылки."></textarea>
+          </label>
+          <p class="error" id="join-error" role="alert"></p>
+          <button type="submit" class="btn btn-primary" id="join-submit">Я в деле!</button>
+        </form>
+
+        <div id="join-done" hidden>
+          <p class="done-title">Готово, <span id="done-name"></span>! Ты в игре.</p>
+          <p class="muted">Это твой личный код. По нему ты узнаешь, кому даришь подарок.</p>
+          <div class="ticket">
+            <span class="ticket-label">Твой код</span>
+            <span class="ticket-code" id="done-code"></span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-soft" id="copy-code">Скопировать код</button>
+            <button type="button" class="btn btn-soft" id="copy-link">Скопировать ссылку</button>
+          </div>
+          <p class="note">Сохрани код или сделай скриншот. Если потеряешь, организатор подскажет.</p>
+          <button type="button" class="link-btn" id="join-another">Записать ещё одного человека</button>
+        </div>
+
+        <div id="join-closed" class="state-box" hidden>
+          <p class="state-title">Регистрация закрыта</p>
+          <p class="muted">Жеребьёвка уже прошла. Если ты участник, открой вкладку «Кому я дарю» и введи свой код.</p>
+        </div>
+
+        <p class="error" id="join-fatal" role="alert" hidden></p>
+      </div>
+
+      <!-- Результат -->
+      <div class="panel" id="panel-result" role="tabpanel" aria-labelledby="tab-result" hidden>
+        <form id="code-form" novalidate>
+          <label class="field">
+            <span class="label">Твой личный код</span>
+            <input id="code-input" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" class="code-input">
+          </label>
+          <div id="saved-codes" class="saved" hidden></div>
+          <button type="submit" class="btn btn-primary" id="code-submit">Открыть</button>
+        </form>
+
+        <div id="result-area" aria-live="polite">
+          <p class="error" id="result-error"></p>
+
+          <div id="result-wait" class="state-box" hidden>
+            <p class="state-title">Привет, <span id="wait-name"></span>!</p>
+            <p class="muted">Ты в списке участников. Жеребьёвка ещё не проведена, загляни сюда позже.</p>
+          </div>
+
+          <div id="result-gift" class="gift-stage" hidden>
+            <p class="muted center"><span id="gift-name"></span>, твой подарок готов</p>
+            <button type="button" class="gift" id="gift-open" aria-label="Открыть подарок и узнать, кому ты даришь">
+              <span class="gift-bow"></span>
+              <span class="gift-lid"></span>
+              <span class="gift-box"></span>
+            </button>
+            <p class="hint center">Нажми, чтобы открыть. Убедись, что никто не подглядывает.</p>
+          </div>
+
+          <div id="result-reveal" class="reveal" hidden>
+            <p class="reveal-kicker">Ты — Тайный Санта для</p>
+            <p class="reveal-name" id="reveal-name"></p>
+            <div class="wishlist">
+              <p class="wishlist-title">Вишлист</p>
+              <div id="reveal-wishlist"></div>
+            </div>
+            <p class="note center">Тсс! Никому не говори, кто тебе выпал.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <a href="admin.html">Вход для организатора</a>
+    </footer>
+  </main>
+
+  <script type="module" src="snow.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
