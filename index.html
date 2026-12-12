@@ -34,106 +34,102 @@
       </svg>
       <p class="eyebrow">New Year · 2027</p>
       <h1>Secret <em>Santa</em></h1>
-      <p class="sub">Sign up, leave a wishlist, and after the draw you'll find out who you're getting a gift for.</p>
+      <p class="sub">Sign in with Google, leave a wishlist, and after the draw you'll find out who you're getting a gift for.</p>
     </header>
 
     <section class="card">
-      <div class="tabs" role="tablist" aria-label="Sections">
-        <button type="button" class="tab" role="tab" id="tab-join" aria-controls="panel-join" aria-selected="true">Join</button>
-        <button type="button" class="tab" role="tab" id="tab-result" aria-controls="panel-result" aria-selected="false">My giftee</button>
+      <div class="account-bar" id="account" hidden>
+        <span>Signed in as <b id="account-email"></b></span>
+        <button type="button" class="link-btn" id="btn-signout">Sign out</button>
       </div>
 
-      <!-- Sign-up -->
-      <div class="panel" id="panel-join" role="tabpanel" aria-labelledby="tab-join">
-        <p class="muted center" id="join-loading">Loading…</p>
+      <p class="muted center" id="view-loading">Loading…</p>
 
-        <form id="join-form" hidden novalidate>
-          <label class="field">
-            <span class="label">Your name</span>
-            <input id="join-name" name="name" type="text" maxlength="40" autocomplete="name" placeholder="e.g. Mary Smith" required>
-            <span class="hint">Your Secret Santa will see this name, so make it easy to recognize.</span>
-          </label>
-          <label class="field">
-            <span class="label">Wishlist <span class="optional">optional</span></span>
-            <textarea id="join-wishlist" name="wishlist" rows="4" maxlength="1000" placeholder="What would you love to get? Links are welcome."></textarea>
-          </label>
-          <p class="error" id="join-error" role="alert"></p>
-          <button type="submit" class="btn btn-primary" id="join-submit">I'm in!</button>
-        </form>
+      <!-- Signed out -->
+      <div id="view-signin" class="state-box" hidden>
+        <p class="state-title" id="signin-title">Join the game</p>
+        <p class="muted" id="signin-text">Sign in with your Google account to join. After the draw, sign in again to see who you're giving a gift to.</p>
+        <p class="error" id="signin-error" role="alert"></p>
+        <button type="button" class="btn btn-primary btn-signin" id="btn-signin">
+          <span class="g-badge" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+            </svg>
+          </span>
+          Sign in with Google
+        </button>
+        <p class="hint center">No codes to remember: your Google account is your ticket.</p>
+      </div>
 
-        <div id="join-done" hidden>
-          <p class="done-title">You're in, <span id="done-name"></span>!</p>
-          <p class="muted">This is your personal code. You'll use it to find out who you're giving a gift to.</p>
-          <div class="ticket">
-            <span class="ticket-label">Your code</span>
-            <span class="ticket-code" id="done-code"></span>
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-soft" id="copy-code">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>
-              Copy code
-            </button>
-            <button type="button" class="btn btn-soft" id="copy-link">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>
-              Copy link
-            </button>
-          </div>
-          <p class="note">Save the code or take a screenshot. If you lose it, the organizer can look it up.</p>
-          <button type="button" class="link-btn" id="join-another">Sign up someone else</button>
+      <!-- Sign-up, or editing an entry before the draw -->
+      <form id="view-form" hidden novalidate>
+        <p class="form-title" id="form-title">Join the game</p>
+        <label class="field">
+          <span class="label">Your name</span>
+          <input id="join-name" name="name" type="text" maxlength="40" autocomplete="name" placeholder="e.g. Mary Smith" required>
+          <span class="hint">Your Secret Santa will see this name, so make it easy to recognize.</span>
+        </label>
+        <label class="field">
+          <span class="label">Wishlist <span class="optional">optional</span></span>
+          <textarea id="join-wishlist" name="wishlist" rows="4" maxlength="1000" placeholder="What would you love to get? Links are welcome."></textarea>
+        </label>
+        <p class="error" id="form-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary" id="form-submit">I'm in!</button>
+        <button type="button" class="link-btn" id="form-cancel" hidden>Cancel</button>
+      </form>
+
+      <!-- Signed up, waiting for the draw -->
+      <div id="view-joined" hidden>
+        <p class="done-title">You're in, <span id="joined-name"></span>!</p>
+        <p class="muted">The draw hasn't happened yet. Come back after it and sign in with this Google account to see who you're giving a gift to.</p>
+        <div class="wishlist">
+          <p class="wishlist-title">Your wishlist</p>
+          <div id="joined-wishlist"></div>
         </div>
+        <button type="button" class="btn btn-soft btn-wide" id="btn-edit">Edit name or wishlist</button>
+      </div>
 
-        <div id="join-closed" class="state-box" hidden>
-          <p class="state-title">Sign-ups are closed</p>
-          <p class="muted">The draw has already happened. If you're taking part, open the “My giftee” tab and enter your code.</p>
-        </div>
+      <!-- The draw is done, but this account isn't in the game -->
+      <div id="view-closed" class="state-box" hidden>
+        <p class="state-title">Sign-ups are closed</p>
+        <p class="muted">The draw has already happened, and this Google account isn't in the game. If you joined with another account, sign out and sign in with that one.</p>
+      </div>
 
-        <p class="error" id="join-fatal" role="alert" hidden></p>
+      <!-- Signed up, but the draw left this person out -->
+      <div id="view-missing" class="state-box" hidden>
+        <p class="state-title">You're not in this draw</p>
+        <p class="muted">You signed up, but the draw didn't include you. Ask the organizer to reset the draw and run it again.</p>
       </div>
 
       <!-- Result -->
-      <div class="panel" id="panel-result" role="tabpanel" aria-labelledby="tab-result" hidden>
-        <form id="code-form" novalidate>
-          <label class="field">
-            <span class="label">Your personal code</span>
-            <input id="code-input" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" class="code-input">
-          </label>
-          <div id="saved-codes" class="saved" hidden></div>
-          <button type="submit" class="btn btn-primary" id="code-submit">Open</button>
-        </form>
-
-        <div id="result-area" aria-live="polite">
-          <p class="error" id="result-error"></p>
-
-          <div id="result-wait" class="state-box" hidden>
-            <p class="state-title">Hi, <span id="wait-name"></span>!</p>
-            <p class="muted">You're on the list. The draw hasn't happened yet, so check back later.</p>
-          </div>
-
-          <div id="result-gift" class="gift-stage" hidden>
-            <p class="gift-caption"><span id="gift-name"></span>, your gift is ready</p>
-            <button type="button" class="gift" id="gift-open" aria-label="Open the gift to see who you're giving to">
-              <span class="gift-bow"></span>
-              <span class="gift-lid"></span>
-              <span class="gift-box"></span>
-            </button>
-            <p class="hint center">Tap to open. Make sure no one's peeking.</p>
-          </div>
-
-          <div id="result-reveal" class="reveal" hidden>
-            <p class="reveal-kicker">You're the Secret Santa for</p>
-            <p class="reveal-name" id="reveal-name"></p>
-            <div class="wishlist">
-              <p class="wishlist-title">Wishlist</p>
-              <div id="reveal-wishlist"></div>
-            </div>
-            <p class="note center">Shh! Don't tell anyone who you got.</p>
-          </div>
-        </div>
+      <div id="view-gift" class="gift-stage" hidden>
+        <p class="gift-caption"><span id="gift-name"></span>, your gift is ready</p>
+        <button type="button" class="gift" id="gift-open" aria-label="Open the gift to see who you're giving to">
+          <span class="gift-bow"></span>
+          <span class="gift-lid"></span>
+          <span class="gift-box"></span>
+        </button>
+        <p class="hint center">Tap to open. Make sure no one's peeking.</p>
       </div>
+
+      <div id="view-reveal" class="reveal" hidden>
+        <p class="reveal-kicker">You're the Secret Santa for</p>
+        <p class="reveal-name" id="reveal-name"></p>
+        <div class="wishlist">
+          <p class="wishlist-title">Their wishlist</p>
+          <div id="reveal-wishlist"></div>
+        </div>
+        <p class="note center">Shh! Don't tell anyone who you got.</p>
+      </div>
+
+      <p class="error" id="fatal" role="alert" hidden></p>
     </section>
 
     <footer class="foot">
-      <a href="admin.html">Organizer login</a>
+      <a href="admin.html">Organizer panel</a>
     </footer>
   </main>
 

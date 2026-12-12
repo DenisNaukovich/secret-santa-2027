@@ -62,10 +62,9 @@ export async function copyText(text, doneMessage = 'Copied') {
   toast(doneMessage);
 }
 
-// A link that takes a participant straight to their result.
-export function personalLink(code) {
-  const base = new URL('./', location.href);
-  return `${base.href}#code=${code}`;
+// The home page address, to send to friends.
+export function siteLink() {
+  return new URL('./', location.href).href;
 }
 
 export function errorText(err) {

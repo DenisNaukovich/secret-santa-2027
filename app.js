@@ -1,96 +1,183 @@
-import { db } from './firebase.js';
+import { auth, db, googleProvider, signInErrorText } from './firebase.js';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
 import {
   doc,
-  getDoc,
-  setDoc,
+  onSnapshot,
   serverTimestamp,
+  setDoc,
+  updateDoc,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
-import { generateCode, normalizeCode } from './draw.js';
-import { $, el, renderWishlist, copyText, personalLink, errorText } from './ui.js';
+import { $, el, renderWishlist, errorText } from './ui.js';
 
-const STORAGE_KEY = 'secret-santa:codes';
-let drawn = false;
+const VIEWS = ['loading', 'signin', 'form', 'joined', 'closed', 'missing', 'gift', 'reveal'];
 
-// ---------- Codes saved on this device ----------
+// What the page knows so far. `undefined` means "still loading".
+const state = {
+  drawn: undefined, // has the organizer run the draw
+  user: undefined, // signed-in Google user, or null
+  me: undefined, // my entry in the game, or null if I haven't joined
+  result: undefined, // my draw result, or null
+  editing: false, // editing my entry before the draw
+  opened: false, // the gift was opened during this visit
+};
 
-function loadSaved() {
-  try {
-    const list = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
+let stopUserListeners = [];
+let currentView = null;
+
+// Old personal links (#code=…) and saved codes are no longer used.
+if (location.hash.includes('code=')) history.replaceState(null, '', location.pathname + location.search);
+try {
+  localStorage.removeItem('secret-santa:codes');
+} catch {
+  // Storage may be unavailable in private mode.
 }
 
-function saveCode(code, name) {
-  const list = loadSaved().filter((item) => item.code !== code);
-  list.push({ code, name });
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Private browsing mode: just don't remember it.
-  }
-  renderSaved();
+// ---------- Views ----------
+
+function show(view, onEnter) {
+  if (view === currentView) return;
+  currentView = view;
+  for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
+  if (onEnter) onEnter();
 }
 
-function renderSaved() {
-  const box = $('#saved-codes');
-  const list = loadSaved();
-  box.replaceChildren();
-  if (!list.length) {
-    box.hidden = true;
-    return;
-  }
-  box.append(el('span', { class: 'saved-label', text: 'On this device:' }));
-  for (const item of list) {
-    box.append(
-      el('button', {
-        type: 'button',
-        class: 'chip',
-        text: item.name,
-        onclick: () => {
-          $('#code-input').value = item.code;
-          lookup(item.code);
-        },
-      }),
-    );
-  }
+function showFatal(err) {
+  console.error(err);
+  const box = $('#fatal');
+  box.textContent = errorText(err);
   box.hidden = false;
 }
 
-// ---------- Tabs ----------
-
-function showTab(name) {
-  const isJoin = name === 'join';
-  $('#tab-join').setAttribute('aria-selected', String(isJoin));
-  $('#tab-result').setAttribute('aria-selected', String(!isJoin));
-  $('#panel-join').hidden = !isJoin;
-  $('#panel-result').hidden = isJoin;
+function wishlistOrNote(text, note) {
+  const wish = (text || '').trim();
+  return wish ? renderWishlist(wish) : el('p', { class: 'muted', text: note });
 }
 
-$('#tab-join').addEventListener('click', () => showTab('join'));
-$('#tab-result').addEventListener('click', () => showTab('result'));
-
-// ---------- Sign-up ----------
-
-function showJoin(view) {
-  $('#join-loading').hidden = view !== 'loading';
-  $('#join-form').hidden = view !== 'form';
-  $('#join-done').hidden = view !== 'done';
-  $('#join-closed').hidden = view !== 'closed';
+function fillForm() {
+  const editing = Boolean(state.me);
+  $('#form-title').textContent = editing ? 'Edit your entry' : 'Join the game';
+  $('#join-name').value = editing ? state.me.name : (state.user.displayName || '').slice(0, 40);
+  $('#join-wishlist').value = editing ? state.me.wishlist || '' : '';
+  $('#form-submit').textContent = editing ? 'Save changes' : "I'm in!";
+  $('#form-cancel').hidden = !editing;
 }
 
-async function readDrawn() {
-  const snap = await getDoc(doc(db, 'meta', 'state'));
-  return snap.exists() && snap.data().drawn === true;
+function render() {
+  const { drawn, user, me, result } = state;
+
+  $('#account').hidden = !user;
+  if (user) $('#account-email').textContent = user.email || user.displayName || '';
+
+  if (drawn === undefined || user === undefined) return show('loading');
+
+  if (!user) {
+    $('#signin-title').textContent = drawn ? 'The draw is done!' : 'Join the game';
+    $('#signin-text').textContent = drawn
+      ? "Sign in with the Google account you joined with to see who you're giving a gift to."
+      : "Sign in with your Google account to join. After the draw, sign in again to see who you're giving a gift to.";
+    return show('signin');
+  }
+
+  if (me === undefined || (drawn && result === undefined)) return show('loading');
+
+  if (!drawn) {
+    if (me && !state.editing) {
+      $('#joined-name').textContent = me.name;
+      $('#joined-wishlist').replaceChildren(
+        wishlistOrNote(me.wishlist, 'No wishlist yet, so your Santa will have to get creative.'),
+      );
+      return show('joined');
+    }
+    return show('form', fillForm);
+  }
+
+  if (!me) return show('closed');
+  if (!result) return show('missing');
+
+  if (state.opened) {
+    $('#reveal-name').textContent = result.recipientName;
+    $('#reveal-wishlist').replaceChildren(wishlistOrNote(result.recipientWishlist, 'No wishlist, so time to get creative ✨'));
+    return show('reveal');
+  }
+  $('#gift-name').textContent = me.name;
+  return show('gift', () => $('#gift-open').classList.remove('open'));
 }
 
-$('#join-form').addEventListener('submit', async (event) => {
+// ---------- Live data ----------
+
+onSnapshot(
+  doc(db, 'meta', 'state'),
+  (snap) => {
+    state.drawn = snap.exists() && snap.data().drawn === true;
+    render();
+  },
+  showFatal,
+);
+
+onAuthStateChanged(auth, (user) => {
+  stopUserListeners.forEach((stop) => stop());
+  stopUserListeners = [];
+  Object.assign(state, { user, me: undefined, result: undefined, editing: false, opened: false });
+
+  if (user) {
+    stopUserListeners.push(
+      onSnapshot(
+        doc(db, 'participants', user.uid),
+        (snap) => {
+          state.me = snap.exists() ? snap.data() : null;
+          render();
+        },
+        showFatal,
+      ),
+      onSnapshot(
+        doc(db, 'assignments', user.uid),
+        (snap) => {
+          state.result = snap.exists() ? snap.data() : null;
+          if (!state.result) state.opened = false;
+          render();
+        },
+        showFatal,
+      ),
+    );
+  }
+  render();
+});
+
+// ---------- Actions ----------
+
+$('#btn-signin').addEventListener('click', async () => {
+  $('#signin-error').textContent = '';
+  try {
+    await signInWithPopup(auth, googleProvider);
+  } catch (err) {
+    console.error(err);
+    $('#signin-error').textContent = signInErrorText(err);
+  }
+});
+
+$('#btn-signout').addEventListener('click', () => signOut(auth));
+
+$('#btn-edit').addEventListener('click', () => {
+  state.editing = true;
+  $('#form-error').textContent = '';
+  render();
+});
+
+$('#form-cancel').addEventListener('click', () => {
+  state.editing = false;
+  render();
+});
+
+$('#view-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const nameInput = $('#join-name');
   const name = nameInput.value.replace(/\s+/g, ' ').trim().slice(0, 40);
   const wishlist = $('#join-wishlist').value.trim().slice(0, 1000);
-  const errorBox = $('#join-error');
+  const errorBox = $('#form-error');
   errorBox.textContent = '';
 
   if (!name) {
@@ -99,155 +186,36 @@ $('#join-form').addEventListener('submit', async (event) => {
     return;
   }
 
-  const button = $('#join-submit');
+  const button = $('#form-submit');
+  const label = button.textContent;
   button.disabled = true;
-  button.textContent = 'Signing you up…';
-  const code = generateCode();
-
+  button.textContent = 'Saving…';
   try {
-    await setDoc(doc(db, 'participants', code), { name, wishlist, createdAt: serverTimestamp() });
-    saveCode(code, name);
-    $('#done-name').textContent = name;
-    $('#done-code').textContent = code;
-    $('#code-input').value = code;
-    showJoin('done');
-  } catch (err) {
-    console.error(err);
-    // The organizer may have run the draw while the form was being filled in.
-    if (err.code === 'permission-denied' && (await readDrawn().catch(() => false))) {
-      drawn = true;
-      showJoin('closed');
+    const ref = doc(db, 'participants', state.user.uid);
+    if (state.me) {
+      await updateDoc(ref, { name, wishlist });
     } else {
-      errorBox.textContent = errorText(err);
+      await setDoc(ref, { name, wishlist, email: state.user.email, createdAt: serverTimestamp() });
     }
-  } finally {
-    button.disabled = false;
-    button.textContent = "I'm in!";
-  }
-});
-
-$('#copy-code').addEventListener('click', () => copyText($('#done-code').textContent, 'Code copied'));
-$('#copy-link').addEventListener('click', () =>
-  copyText(personalLink($('#done-code').textContent), 'Link copied'),
-);
-$('#join-another').addEventListener('click', () => {
-  $('#join-form').reset();
-  showJoin('form');
-  $('#join-name').focus();
-});
-
-// ---------- Result ----------
-
-let current = null;
-
-function resetResult() {
-  $('#result-error').textContent = '';
-  $('#result-wait').hidden = true;
-  $('#result-gift').hidden = true;
-  $('#result-reveal').hidden = true;
-  $('#gift-open').classList.remove('open');
-}
-
-async function lookup(rawCode) {
-  resetResult();
-  const code = normalizeCode(rawCode);
-  if (!code) {
-    $('#result-error').textContent = 'Codes look like XXXX-XXXX: 8 letters and digits. Check for typos.';
-    return;
-  }
-  $('#code-input').value = code;
-
-  const button = $('#code-submit');
-  button.disabled = true;
-  button.textContent = 'Checking…';
-  try {
-    const [person, assignment] = await Promise.all([
-      getDoc(doc(db, 'participants', code)),
-      getDoc(doc(db, 'assignments', code)),
-    ]);
-    if (!person.exists()) {
-      $('#result-error').textContent = "There's no such code. Check the letters or ask the organizer for your code.";
-      return;
-    }
-    const name = person.data().name;
-    saveCode(code, name);
-
-    if (!assignment.exists()) {
-      $('#wait-name').textContent = name;
-      $('#result-wait').hidden = false;
-      return;
-    }
-
-    current = assignment.data();
-    $('#gift-name').textContent = name;
-    $('#result-gift').hidden = false;
+    state.editing = false;
   } catch (err) {
     console.error(err);
-    $('#result-error').textContent = errorText(err);
+    errorBox.textContent =
+      err.code === 'permission-denied' && state.drawn
+        ? 'The draw has just happened, so changes are closed.'
+        : errorText(err);
   } finally {
     button.disabled = false;
-    button.textContent = 'Open';
+    button.textContent = label;
+    render();
   }
-}
+});
 
-function reveal() {
-  if (!current) return;
-  $('#reveal-name').textContent = current.recipientName;
-  const box = $('#reveal-wishlist');
-  const wish = (current.recipientWishlist || '').trim();
-  box.replaceChildren(
-    wish ? renderWishlist(wish) : el('p', { class: 'muted', text: 'No wishlist, so time to get creative ✨' }),
-  );
-  const gift = $('#gift-open');
-  gift.classList.add('open');
+$('#gift-open').addEventListener('click', () => {
+  $('#gift-open').classList.add('open');
   const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650;
   setTimeout(() => {
-    $('#result-gift').hidden = true;
-    $('#result-reveal').hidden = false;
+    state.opened = true;
+    render();
   }, delay);
-}
-
-$('#code-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  lookup($('#code-input').value);
 });
-$('#gift-open').addEventListener('click', reveal);
-
-// ---------- Start ----------
-
-async function init() {
-  renderSaved();
-
-  // A personal link like .../#code=XXXX-XXXX opens the result right away.
-  const hashCode = new URLSearchParams(location.hash.slice(1)).get('code');
-  if (hashCode) {
-    history.replaceState(null, '', location.pathname + location.search);
-    showTab('result');
-    $('#code-input').value = hashCode;
-    lookup(hashCode);
-  }
-
-  try {
-    drawn = await readDrawn();
-  } catch (err) {
-    console.error(err);
-    showJoin('none');
-    const fatal = $('#join-fatal');
-    fatal.textContent = errorText(err);
-    fatal.hidden = false;
-    return;
-  }
-
-  if (drawn) {
-    showJoin('closed');
-    if (!hashCode) {
-      showTab('result');
-      const saved = loadSaved();
-      if (saved.length) $('#code-input').value = saved[saved.length - 1].code;
-    }
-  } else {
-    showJoin('form');
-  }
-}
-
-init();

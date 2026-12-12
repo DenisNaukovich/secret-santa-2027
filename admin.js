@@ -1,7 +1,5 @@
-import { app, db } from './firebase.js';
+import { auth, db, googleProvider, signInErrorText } from './firebase.js';
 import {
-  getAuth,
-  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -18,16 +16,23 @@ import {
   writeBatch,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 import { makePairs } from './draw.js';
-import { $, el, copyText, personalLink, errorText, formatDate, plural, toast } from './ui.js';
-
-const auth = getAuth(app);
-const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: 'select_account' });
+import { $, el, copyText, siteLink, errorText, formatDate, plural, toast } from './ui.js';
 
 let people = [];
 let gameState = { drawn: false };
 let unsubscribers = [];
 let busy = false;
+
+const toPerson = (d) => ({
+  uid: d.id,
+  name: d.data().name,
+  email: d.data().email || '',
+  wishlist: d.data().wishlist || '',
+});
+
+// Entries from the old version of the site, made with personal codes instead of Google sign-in.
+// Those people can't sign in to see a result, so the draw waits until they're removed.
+const isLegacy = (p) => !p.email;
 
 // ---------- Sign-in ----------
 
@@ -38,34 +43,19 @@ function showAuth(view) {
   $('#admin').hidden = view !== 'admin';
 }
 
-function authErrorText(err) {
-  switch (err && err.code) {
-    case 'auth/popup-closed-by-user':
-    case 'auth/cancelled-popup-request':
-      return '';
-    case 'auth/popup-blocked':
-      return 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.';
-    case 'auth/unauthorized-domain':
-      return `The domain ${location.hostname} isn't authorized. Add it in Firebase → Authentication → Settings → Authorized domains.`;
-    case 'auth/operation-not-allowed':
-      return 'Google sign-in is turned off. Enable it in Firebase → Authentication → Sign-in method.';
-    default:
-      return "Couldn't sign in. Please try again.";
-  }
-}
-
 $('#btn-signin').addEventListener('click', async () => {
   $('#auth-error').textContent = '';
   try {
-    await signInWithPopup(auth, provider);
+    await signInWithPopup(auth, googleProvider);
   } catch (err) {
     console.error(err);
-    $('#auth-error').textContent = authErrorText(err);
+    $('#auth-error').textContent = signInErrorText(err);
   }
 });
 
 $('#btn-signout').addEventListener('click', () => signOut(auth));
 $('#btn-signout-denied').addEventListener('click', () => signOut(auth));
+$('#btn-invite').addEventListener('click', () => copyText(siteLink(), 'Invite link copied'));
 
 onAuthStateChanged(auth, (user) => {
   unsubscribers.forEach((stop) => stop());
@@ -98,7 +88,7 @@ function subscribe(user) {
     onSnapshot(
       query(collection(db, 'participants'), orderBy('createdAt')),
       (snap) => {
-        people = snap.docs.map((d) => ({ code: d.id, name: d.data().name, wishlist: d.data().wishlist || '' }));
+        people = snap.docs.map(toPerson);
         if (!admitted) {
           admitted = true;
           $('#admin-email').textContent = user.email;
@@ -133,6 +123,7 @@ function subscribe(user) {
 function render() {
   const drawn = gameState.drawn === true;
   const n = people.length;
+  const legacy = people.filter(isLegacy).length;
 
   $('#stat-count').textContent = String(n);
   $('#stat-count-label').textContent = plural(n, 'participant', 'participants');
@@ -154,7 +145,7 @@ function render() {
   }
 
   const drawBtn = $('#btn-draw');
-  drawBtn.disabled = busy || drawn || n < 2;
+  drawBtn.disabled = busy || drawn || n < 2 || legacy > 0;
   drawBtn.hidden = drawn;
   $('#btn-reset').hidden = !drawn;
   $('#btn-reset').disabled = busy;
@@ -162,8 +153,12 @@ function render() {
   let hint;
   if (drawn) {
     hint =
-      'Santas are assigned. Everyone finds out their giftee with their personal code on the home page. ' +
-      "So do you: matches aren't shown even here.";
+      'Santas are assigned. Everyone sees their giftee on the home page after signing in with Google. ' +
+      "So do you: matches aren't shown here.";
+  } else if (legacy > 0) {
+    hint =
+      `Remove the ${plural(legacy, 'old sign-up', `${legacy} old sign-ups`)} made with codes first: ` +
+      "they can't sign in to see a result. Ask them to join again with Google.";
   } else if (n < 2) {
     hint = 'You need at least 2 participants.';
   } else if (n === 2) {
@@ -196,23 +191,9 @@ function renderPerson(p, index, drawn) {
           text: 'Remove',
           onclick: () => removePerson(p),
         }),
-    el(
-      'div',
-      { class: 'person-code-row' },
-      el('span', { class: 'person-code', text: p.code }),
-      el('button', {
-        type: 'button',
-        class: 'mini-btn',
-        text: 'Copy code',
-        onclick: () => copyText(p.code, `${p.name}'s code copied`),
-      }),
-      el('button', {
-        type: 'button',
-        class: 'mini-btn',
-        text: 'Copy link',
-        onclick: () => copyText(personalLink(p.code), `Link for ${p.name} copied`),
-      }),
-    ),
+    isLegacy(p)
+      ? el('p', { class: 'person-email' }, el('span', { class: 'tag', text: 'old sign-up with a code' }))
+      : el('p', { class: 'person-email', text: p.email }),
     el('p', { class: p.wishlist ? 'person-wish' : 'person-wish empty', text: p.wishlist || 'no wishlist' }),
   );
 }
@@ -253,10 +234,11 @@ async function withBusy(task) {
 // ---------- Actions ----------
 
 async function removePerson(p) {
-  const ok = await ask(`Remove ${p.name}?`, `Code ${p.code} will stop working. This can't be undone.`, 'Remove');
+  const who = p.email ? `${p.name} (${p.email})` : p.name;
+  const ok = await ask(`Remove ${p.name}?`, `${who} will be taken off the list. They can sign up again before the draw.`, 'Remove');
   if (!ok) return;
   await withBusy(async () => {
-    await deleteDoc(doc(db, 'participants', p.code));
+    await deleteDoc(doc(db, 'participants', p.uid));
     toast(`${p.name} was removed from the list`);
   });
 }
@@ -274,12 +256,16 @@ $('#btn-draw').addEventListener('click', async () => {
   await withBusy(async () => {
     // Take a fresh list right before the draw.
     const snap = await getDocs(collection(db, 'participants'));
-    const list = snap.docs.map((d) => ({ code: d.id, name: d.data().name, wishlist: d.data().wishlist || '' }));
+    const list = snap.docs.map(toPerson);
+    if (list.some(isLegacy)) {
+      $('#admin-error').textContent = 'Remove the old sign-ups made with codes first.';
+      return;
+    }
     const pairs = makePairs(list);
 
     const batch = writeBatch(db);
     for (const { giver, receiver } of pairs) {
-      batch.set(doc(db, 'assignments', giver.code), {
+      batch.set(doc(db, 'assignments', giver.uid), {
         recipientName: receiver.name,
         recipientWishlist: receiver.wishlist,
         createdAt: serverTimestamp(),
