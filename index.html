@@ -48,7 +48,7 @@
       <!-- Signed out -->
       <div id="view-signin" class="state-box" hidden>
         <p class="state-title" id="signin-title">Join the game</p>
-        <p class="muted" id="signin-text">Sign in with your Google account to join. After the draw, sign in again to see who you're giving a gift to.</p>
+        <p class="muted" id="signin-text">Sign in with your Google account to join. After the draw, you can see who you're giving a gift to.</p>
         <p class="error" id="signin-error" role="alert"></p>
         <button type="button" class="btn btn-primary btn-signin" id="btn-signin">
           <span class="g-badge" aria-hidden="true">
@@ -128,7 +128,8 @@
       <p class="error" id="fatal" role="alert" hidden></p>
     </section>
 
-    <footer class="foot">
+    <!-- Shown by app.js only when the organizer is signed in. -->
+    <footer class="foot" id="organizer-link" hidden>
       <a href="admin.html">Organizer panel</a>
     </footer>
   </main>

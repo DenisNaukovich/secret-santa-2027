@@ -5,8 +5,12 @@ import {
   signOut,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
 import {
+  collection,
   doc,
+  getDocs,
+  limit,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -78,7 +82,7 @@ function render() {
     $('#signin-title').textContent = drawn ? 'The draw is done!' : 'Join the game';
     $('#signin-text').textContent = drawn
       ? "Sign in with the Google account you joined with to see who you're giving a gift to."
-      : "Sign in with your Google account to join. After the draw, sign in again to see who you're giving a gift to.";
+      : "Sign in with your Google account to join. After the draw, you can see who you're giving a gift to.";
     return show('signin');
   }
 
@@ -107,6 +111,25 @@ function render() {
   return show('gift', () => $('#gift-open').classList.remove('open'));
 }
 
+// ---------- Organizer link ----------
+
+// Only the organizer may list participants (see the Firestore rules), so a
+// successful one-entry query means the organizer is signed in. That keeps the
+// rules the only place that knows who the organizer is.
+let organizerCheck = 0;
+
+async function updateOrganizerLink(user) {
+  const check = ++organizerCheck;
+  $('#organizer-link').hidden = true;
+  if (!user) return;
+  try {
+    await getDocs(query(collection(db, 'participants'), limit(1)));
+    if (check === organizerCheck) $('#organizer-link').hidden = false;
+  } catch {
+    // Permission denied: a regular participant. The link stays hidden.
+  }
+}
+
 // ---------- Live data ----------
 
 onSnapshot(
@@ -122,6 +145,7 @@ onAuthStateChanged(auth, (user) => {
   stopUserListeners.forEach((stop) => stop());
   stopUserListeners = [];
   Object.assign(state, { user, me: undefined, result: undefined, editing: false, opened: false });
+  updateOrganizerLink(user);
 
   if (user) {
     stopUserListeners.push(

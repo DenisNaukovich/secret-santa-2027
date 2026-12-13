@@ -2,8 +2,8 @@
 
 A site for drawing Secret Santa names among friends. It runs on free GitHub Pages and stores data in Firebase (Firestore), with Google sign-in.
 
-- **Home page** (`index.html`): a friend signs in with their Google account, enters a name and, optionally, a wishlist. After the draw they sign in again and see who they're giving a gift to. No codes to remember.
-- **Organizer panel** (`admin.html`): Google sign-in that lets in only the organizer's account. It shows the list of participants with their emails and a "Draw names" button. It never shows who gives to whom.
+- **Home page** (`index.html`): a friend signs in with their Google account, enters a name and, optionally, a wishlist. After the draw they open the site and see who they're giving a gift to. No codes to remember.
+- **Organizer panel** (`admin.html`): Google sign-in that lets in only the organizer's account. It shows the list of participants with their emails and a "Draw names" button. It never shows who gives to whom. The "Organizer panel" link at the bottom of the home page appears only when the organizer is signed in; everyone else doesn't see it, and opening `admin.html` directly still shows them "No access".
 
 ## Running the game
 
