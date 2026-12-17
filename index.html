@@ -63,10 +63,10 @@
         </button>
       </div>
 
-      <!-- Sign-up, or editing an entry before the draw -->
+      <!-- Sign-up, or editing an entry: name and wishlist before the draw, only the wishlist after it -->
       <form id="view-form" hidden novalidate>
         <p class="form-title" id="form-title">Join the game</p>
-        <label class="field">
+        <label class="field" id="name-field">
           <span class="label">Your name</span>
           <input id="join-name" name="name" type="text" maxlength="40" autocomplete="name" placeholder="e.g. Mary Smith" required>
           <span class="hint">Your Secret Santa will see this name, so make it easy to recognize.</span>
@@ -74,6 +74,7 @@
         <label class="field">
           <span class="label">Wishlist <span class="optional">optional</span></span>
           <textarea id="join-wishlist" name="wishlist" rows="4" maxlength="1000" placeholder="What would you love to get? Links are welcome."></textarea>
+          <span class="hint" id="wishlist-hint" hidden>Your Secret Santa will see the changes right away.</span>
         </label>
         <p class="error" id="form-error" role="alert"></p>
         <button type="submit" class="btn btn-primary" id="form-submit">I'm in!</button>
@@ -112,6 +113,7 @@
           <span class="gift-box"></span>
         </button>
         <p class="hint center">Tap to open. Make sure no one's peeking.</p>
+        <button type="button" class="link-btn" id="btn-wish-gift">Edit my wishlist</button>
       </div>
 
       <div id="view-reveal" class="reveal" hidden>
@@ -122,6 +124,7 @@
           <div id="reveal-wishlist"></div>
         </div>
         <p class="note center">Shh! Don't tell anyone who you got.</p>
+        <button type="button" class="link-btn" id="btn-wish-reveal">Edit my wishlist</button>
       </div>
 
       <p class="error" id="fatal" role="alert" hidden></p>

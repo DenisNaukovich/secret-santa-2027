@@ -16,7 +16,7 @@ import {
   setDoc,
   writeBatch,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
-import { couplesFit, makePairs } from './draw.js';
+import { couplesFit, findRecipients, makePairs } from './draw.js';
 import { $, el, copyText, siteLink, errorText, formatDate, plural, toast } from './ui.js';
 
 const couplesRef = doc(db, 'meta', 'couples');
@@ -26,6 +26,8 @@ let partners = {}; // user ID → partner's user ID: couples who must not draw e
 let gameState = { drawn: false };
 let unsubscribers = [];
 let busy = false;
+let admitted = false; // the rules let this account list participants: it's the organizer
+let resultsChecked = false; // older draw results were linked to entries during this visit
 
 const toPerson = (d) => ({
   uid: d.id,
@@ -87,7 +89,8 @@ function showDataError(err) {
 
 function subscribe(user) {
   $('#admin-error').textContent = '';
-  let admitted = false;
+  admitted = false;
+  resultsChecked = false;
 
   unsubscribers.push(
     onSnapshot(
@@ -111,6 +114,7 @@ function subscribe(user) {
           );
         }
         render();
+        linkOldResults();
       },
       (err) => {
         if (!admitted && err.code === 'permission-denied') {
@@ -128,10 +132,44 @@ function subscribe(user) {
       (snap) => {
         gameState = snap.exists() ? snap.data() : { drawn: false };
         render();
+        linkOldResults();
       },
       showDataError,
     ),
   );
+}
+
+// ---------- Results from older draws ----------
+
+// Draw results now name the giftee's entry, so the Santa sees the wishlist as it is now.
+// Results from older draws name the giftee only by name. Once per visit after a draw,
+// this links them to the giftee's entry. The matches stay hidden: nothing is shown but a note.
+async function linkOldResults() {
+  if (!admitted || gameState.drawn !== true || resultsChecked) return;
+  resultsChecked = true;
+  try {
+    const snap = await getDocs(collection(db, 'assignments'));
+    const results = snap.docs.map((d) => ({ giverUid: d.id, ...d.data() }));
+    const old = results.filter((r) => !r.recipientUid).length;
+    if (!old) return;
+
+    const found = Object.entries(findRecipients(results, people));
+    if (found.length) {
+      const batch = writeBatch(db);
+      for (const [giverUid, recipientUid] of found) batch.update(doc(db, 'assignments', giverUid), { recipientUid });
+      await batch.commit();
+    }
+    const left = old - found.length;
+    if (left) {
+      $('#admin-error').textContent =
+        `${left} ${plural(left, "Santa doesn't", "Santas don't")} see wishlist changes: ` +
+        "their giftee's entry wasn't found. They see the wishlist from the time of the draw.";
+    } else {
+      toast('Santas now see wishlist changes');
+    }
+  } catch (err) {
+    showDataError(err);
+  }
 }
 
 // ---------- Couples ----------
@@ -439,7 +477,10 @@ $('#btn-draw').addEventListener('click', async () => {
 
     const batch = writeBatch(db);
     for (const { giver, receiver } of pairs) {
+      // recipientUid lets the Santa read the giftee's current wishlist; the name and
+      // wishlist copies are what the Santa sees if that entry can't be read.
       batch.set(doc(db, 'assignments', giver.uid), {
+        recipientUid: receiver.uid,
         recipientName: receiver.name,
         recipientWishlist: receiver.wishlist,
         createdAt: serverTimestamp(),

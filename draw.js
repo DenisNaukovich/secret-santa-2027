@@ -46,3 +46,27 @@ export function makePairs(participants, partners = {}) {
   }
   throw new Error("Couples can't be kept apart");
 }
+
+// Results from older draws name the giftee only by name and the wishlist they had then.
+// Finds each one's giftee among the participants: by name, and by wishlist when names
+// repeat. No one gives to themselves, and no one is anyone's giftee twice. Returns
+// giver's user ID → giftee's user ID for each result that fits exactly one participant.
+export function findRecipients(results, participants) {
+  const found = {};
+  const taken = new Set(results.map((r) => r.recipientUid).filter(Boolean));
+  let progress = true;
+  while (progress) {
+    progress = false;
+    for (const r of results) {
+      if (r.recipientUid || found[r.giverUid]) continue;
+      const free = participants.filter((p) => p.uid !== r.giverUid && !taken.has(p.uid));
+      let fits = free.filter((p) => p.name === r.recipientName);
+      if (fits.length > 1) fits = fits.filter((p) => p.wishlist === (r.recipientWishlist || ''));
+      if (fits.length !== 1) continue;
+      found[r.giverUid] = fits[0].uid;
+      taken.add(fits[0].uid);
+      progress = true;
+    }
+  }
+  return found;
+}
