@@ -76,6 +76,19 @@
         <button type="button" class="btn btn-danger-ghost" id="btn-reset" hidden>Reset the draw</button>
 
         <div class="section-head">
+          <h2 class="section-title">Couples</h2>
+        </div>
+        <p class="muted couples-note" id="couples-note"></p>
+        <ul class="couples" id="couples-list"></ul>
+        <p class="error" id="couples-error" role="alert"></p>
+        <form class="couple-form" id="couple-form" hidden>
+          <select id="couple-a" aria-label="First partner"></select>
+          <span class="couple-amp" aria-hidden="true">&amp;</span>
+          <select id="couple-b" aria-label="Second partner"></select>
+          <button type="submit" class="btn btn-soft" id="btn-couple-add" disabled>Add couple</button>
+        </form>
+
+        <div class="section-head">
           <h2 class="section-title">Participants</h2>
           <button type="button" class="mini-btn" id="btn-invite">Copy invite link</button>
         </div>

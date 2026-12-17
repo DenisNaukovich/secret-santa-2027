@@ -10,19 +10,22 @@ A site for drawing Secret Santa names among friends. It runs on free GitHub Page
 1. Send your friends the link to the home page (the panel has a "Copy invite link" button). The organizer signs up there too, like any other participant.
 2. Open `admin.html` and sign in with Google. Participants appear in the list right away, no need to refresh.
 3. If someone signed up by mistake, delete the entry with "Remove". Until the draw, everyone can edit their own name and wishlist.
-4. When everyone has signed up, press **"Draw names"**. Sign-ups close, and everyone who signs in on the home page sees who they're giving to, along with that person's wishlist.
-5. **Need to add someone after the draw?** Press "Reset the draw". Sign-ups reopen, the person signs up, and you draw again. Everyone's matches will change.
+4. In **Couples**, link partners: pick two people and press "Add couple". Partners never draw each other.
+5. When everyone has signed up, press **"Draw names"**. Sign-ups close, and everyone who signs in on the home page sees who they're giving to, along with that person's wishlist.
+6. **Need to add someone after the draw?** Press "Reset the draw". Sign-ups reopen, the person signs up, and you draw again. Everyone's matches will change.
 
 ## How the draw works
 
 Participants are shuffled at random (with `crypto.getRandomValues`) and arranged in a single circle where everyone gives to the next person. So no one draws themselves, and with three or more participants no two people just swap gifts.
+
+Couples: a circle where partners sit side by side is thrown away and a new one is shuffled, so partners never draw each other and every circle that keeps couples apart is equally likely. With a couple in the game you need at least 4 participants: in a smaller circle everyone sits next to everyone.
 
 ## Security
 
 - The `apiKey` in `firebase.js` isn't a secret; that's how Firebase is designed. In Google Cloud the key is also restricted to this site's domains. The data is protected by Firestore rules:
   - only people signed in with Google can sign up, only before the draw, only for themselves, with a name up to 40 characters and a wishlist up to 1000;
   - everyone can read only their own entry and their own result;
-  - only the organizer's Google account (with a verified email) can see the list of participants, run or reset the draw and remove participants. Any other account that opens the panel gets "No access".
+  - only the organizer's Google account (with a verified email) can see the list of participants, see and change the couples, run or reset the draw and remove participants. Any other account that opens the panel gets "No access".
 - The organizer's email lives only in the Firestore rules. It isn't in the site's code, which is why `firestore.rules` is not published in the repository.
 - The panel never shows the matches. Technically the organizer has access to the Firebase console, so the surprise for them relies on the honor system.
 

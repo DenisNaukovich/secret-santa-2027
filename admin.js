@@ -6,19 +6,23 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
 import {
   collection,
-  deleteDoc,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   writeBatch,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
-import { makePairs } from './draw.js';
+import { couplesFit, makePairs } from './draw.js';
 import { $, el, copyText, siteLink, errorText, formatDate, plural, toast } from './ui.js';
 
+const couplesRef = doc(db, 'meta', 'couples');
+
 let people = [];
+let partners = {}; // user ID → partner's user ID: couples who must not draw each other
 let gameState = { drawn: false };
 let unsubscribers = [];
 let busy = false;
@@ -60,6 +64,7 @@ $('#btn-invite').addEventListener('click', () => copyText(siteLink(), 'Invite li
 onAuthStateChanged(auth, (user) => {
   unsubscribers.forEach((stop) => stop());
   unsubscribers = [];
+  partners = {};
 
   if (!user) {
     showAuth('signin');
@@ -93,6 +98,17 @@ function subscribe(user) {
           admitted = true;
           $('#admin-email').textContent = user.email;
           showAuth('admin');
+          // Only the organizer may read the couples, so listen once access is confirmed.
+          unsubscribers.push(
+            onSnapshot(
+              couplesRef,
+              (couplesSnap) => {
+                partners = (couplesSnap.exists() && couplesSnap.data().partners) || {};
+                render();
+              },
+              showDataError,
+            ),
+          );
         }
         render();
       },
@@ -118,12 +134,66 @@ function subscribe(user) {
   );
 }
 
+// ---------- Couples ----------
+
+// Couples where both partners are on the list, each couple once, in list order.
+function currentCouples() {
+  const byUid = new Map(people.map((p) => [p.uid, p]));
+  const paired = new Set();
+  const couples = [];
+  for (const p of people) {
+    const partner = byUid.get(partners[p.uid]);
+    if (!partner || partner.uid === p.uid || paired.has(p.uid) || partners[partner.uid] !== p.uid) continue;
+    paired.add(p.uid);
+    paired.add(partner.uid);
+    couples.push([p, partner]);
+  }
+  return couples;
+}
+
+const inCouple = (couple, uid) => couple.some((p) => p.uid === uid);
+
+// The value saved in meta/couples for this list of couples.
+function partnersOf(couples) {
+  const map = {};
+  for (const [a, b] of couples) {
+    map[a.uid] = b.uid;
+    map[b.uid] = a.uid;
+  }
+  return map;
+}
+
+function saveCouples(couples) {
+  return setDoc(couplesRef, { partners: partnersOf(couples), updatedAt: serverTimestamp() });
+}
+
+// A name, plus the email when two participants share that name.
+function label(p) {
+  const twin = people.some((q) => q.uid !== p.uid && q.name === p.name);
+  return twin && p.email ? `${p.name} (${p.email})` : p.name;
+}
+
+// Refills a select only when its choices change, so an open list isn't disturbed.
+function fillSelect(select, choices, placeholder) {
+  const key = choices.map((p) => `${p.uid}:${label(p)}`).join('|');
+  if (select.dataset.key === key) return;
+  const current = select.value;
+  select.replaceChildren(
+    el('option', { value: '', text: placeholder }),
+    ...choices.map((p) => el('option', { value: p.uid, text: label(p) })),
+  );
+  select.value = choices.some((p) => p.uid === current) ? current : '';
+  select.dataset.key = key;
+}
+
 // ---------- Rendering ----------
 
 function render() {
   const drawn = gameState.drawn === true;
   const n = people.length;
   const legacy = people.filter(isLegacy).length;
+  const couples = currentCouples();
+  const fits = couplesFit(n, couples.length);
 
   $('#stat-count').textContent = String(n);
   $('#stat-count-label').textContent = plural(n, 'participant', 'participants');
@@ -145,7 +215,7 @@ function render() {
   }
 
   const drawBtn = $('#btn-draw');
-  drawBtn.disabled = busy || drawn || n < 2 || legacy > 0;
+  drawBtn.disabled = busy || drawn || n < 2 || legacy > 0 || !fits;
   drawBtn.hidden = drawn;
   $('#btn-reset').hidden = !drawn;
   $('#btn-reset').disabled = busy;
@@ -161,6 +231,8 @@ function render() {
       "they can't sign in to see a result. Ask them to join again with Google.";
   } else if (n < 2) {
     hint = 'You need at least 2 participants.';
+  } else if (!fits) {
+    hint = 'With a couple in the game, you need at least 4 participants.';
   } else if (n === 2) {
     hint = 'With two participants, they simply give gifts to each other.';
   } else {
@@ -168,8 +240,53 @@ function render() {
   }
   $('#draw-hint').textContent = hint;
 
+  renderCouples(couples, drawn);
+
   $('#list-empty').hidden = n > 0;
   $('#list').replaceChildren(...people.map((p, i) => renderPerson(p, i, drawn)));
+}
+
+function renderCouples(couples, drawn) {
+  if (drawn) {
+    $('#couples-note').textContent = couples.length
+      ? "These partners didn't draw each other. To change couples, reset the draw."
+      : 'No couples were set for this draw.';
+  } else {
+    $('#couples-note').textContent = couples.length
+      ? 'Partners never draw each other.'
+      : 'Link partners so they never draw each other.';
+  }
+
+  $('#couples-list').replaceChildren(
+    ...couples.map(([a, b]) =>
+      el(
+        'li',
+        { class: 'couple' },
+        el('span', { class: 'couple-names' }, label(a), el('span', { class: 'couple-amp', text: '&' }), label(b)),
+        drawn
+          ? null
+          : el('button', {
+              type: 'button',
+              class: 'icon-btn',
+              'aria-label': `Unlink ${a.name} and ${b.name}`,
+              text: 'Remove',
+              disabled: busy,
+              onclick: () => unlinkCouple(a, b),
+            }),
+      ),
+    ),
+  );
+
+  // Anyone not in a couple yet can be linked. Old code sign-ups are left out: they have to go anyway.
+  const single = people.filter((p) => !isLegacy(p) && !couples.some((c) => inCouple(c, p.uid)));
+  const first = $('#couple-a');
+  const second = $('#couple-b');
+  $('#couple-form').hidden = drawn || single.length < 2;
+  fillSelect(first, single, 'Choose a person');
+  fillSelect(second, single.filter((p) => p.uid !== first.value), 'Choose their partner');
+  first.disabled = busy;
+  second.disabled = busy;
+  $('#btn-couple-add').disabled = busy || !first.value || !second.value;
 }
 
 function renderPerson(p, index, drawn) {
@@ -217,14 +334,17 @@ function ask(title, text, okLabel) {
   });
 }
 
-async function withBusy(task) {
+// Runs an action with the buttons locked. A failure is shown in errorBox.
+async function withBusy(task, errorBox = '#admin-error') {
   busy = true;
   render();
   $('#admin-error').textContent = '';
+  $('#couples-error').textContent = '';
   try {
     await task();
   } catch (err) {
-    showDataError(err);
+    console.error(err);
+    $(errorBox).textContent = errorText(err);
   } finally {
     busy = false;
     render();
@@ -235,33 +355,87 @@ async function withBusy(task) {
 
 async function removePerson(p) {
   const who = p.email ? `${p.name} (${p.email})` : p.name;
-  const ok = await ask(`Remove ${p.name}?`, `${who} will be taken off the list. They can sign up again before the draw.`, 'Remove');
+  const couple = currentCouples().find((c) => inCouple(c, p.uid));
+  const partner = couple && couple.find((q) => q.uid !== p.uid);
+  const ok = await ask(
+    `Remove ${p.name}?`,
+    `${who} will be taken off the list${partner ? ` and unlinked from ${partner.name}` : ''}. ` +
+      'They can sign up again before the draw.',
+    'Remove',
+  );
   if (!ok) return;
   await withBusy(async () => {
-    await deleteDoc(doc(db, 'participants', p.uid));
+    const couples = currentCouples();
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'participants', p.uid));
+    if (couples.some((c) => inCouple(c, p.uid))) {
+      const rest = couples.filter((c) => !inCouple(c, p.uid));
+      batch.set(couplesRef, { partners: partnersOf(rest), updatedAt: serverTimestamp() });
+    }
+    await batch.commit();
     toast(`${p.name} was removed from the list`);
   });
 }
 
+$('#couple-a').addEventListener('change', render);
+$('#couple-b').addEventListener('change', render);
+
+$('#couple-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const a = people.find((p) => p.uid === $('#couple-a').value);
+  const b = people.find((p) => p.uid === $('#couple-b').value);
+  if (!a || !b || a.uid === b.uid) return;
+  await withBusy(async () => {
+    const couples = currentCouples();
+    if (couples.some((c) => inCouple(c, a.uid) || inCouple(c, b.uid))) return;
+    await saveCouples([...couples, [a, b]]);
+    $('#couple-a').value = '';
+    $('#couple-b').value = '';
+    toast(`${a.name} and ${b.name} won't draw each other`);
+  }, '#couples-error');
+});
+
+async function unlinkCouple(a, b) {
+  await withBusy(async () => {
+    await saveCouples(currentCouples().filter((c) => !inCouple(c, a.uid) && !inCouple(c, b.uid)));
+    toast(`${a.name} and ${b.name} are no longer a couple`);
+  }, '#couples-error');
+}
+
 $('#btn-draw').addEventListener('click', async () => {
   const n = people.length;
+  const c = currentCouples().length;
+  let couplesLine = '';
+  if (c === 1) couplesLine = "The couple won't draw each other. ";
+  if (c > 1) couplesLine = `The ${c} couples won't draw each other. `;
   const ok = await ask(
     'Draw names?',
     `${n} ${plural(n, 'participant', 'participants')} will each get someone to give a gift to. ` +
+      couplesLine +
       "Sign-ups will close. No one will see who's giving to whom, not even you.",
     'Draw',
   );
   if (!ok) return;
 
   await withBusy(async () => {
-    // Take a fresh list right before the draw.
-    const snap = await getDocs(collection(db, 'participants'));
+    // Take a fresh list and fresh couples right before the draw.
+    const [snap, couplesSnap] = await Promise.all([getDocs(collection(db, 'participants')), getDoc(couplesRef)]);
     const list = snap.docs.map(toPerson);
     if (list.some(isLegacy)) {
       $('#admin-error').textContent = 'Remove the old sign-ups made with codes first.';
       return;
     }
-    const pairs = makePairs(list);
+    const freshPartners = (couplesSnap.exists() && couplesSnap.data().partners) || {};
+    let pairs;
+    try {
+      pairs = makePairs(list, freshPartners);
+    } catch {
+      $('#admin-error').textContent =
+        list.length < 2
+          ? 'You need at least 2 participants.'
+          : 'With a couple in the game, you need at least 4 participants.';
+      return;
+    }
 
     const batch = writeBatch(db);
     for (const { giver, receiver } of pairs) {

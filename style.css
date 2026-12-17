@@ -922,6 +922,96 @@ input:-webkit-autofill {
 
 .person-wish.empty { font-style: italic; color: var(--ink-4); }
 
+/* Couples who must not draw each other */
+
+.couples-note { margin: 0 0 14px; }
+
+.couples {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.couples:empty { display: none; }
+
+.couple {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.couple-names {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.couple-amp {
+  margin: 0 9px;
+  font-family: var(--font-display);
+  font-size: 1.15em;
+  font-style: italic;
+  font-weight: 300;
+  color: var(--gold);
+}
+
+.couple-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.couple-form .couple-amp { margin: 0; }
+.couple-form .btn { padding: 12px 20px; font-size: 15px; }
+
+select {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 300;
+  color: var(--ink);
+  background-color: rgba(255, 255, 255, 0.04);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e8c98f' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 15px center;
+  background-size: 11px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 38px 12px 15px;
+  text-overflow: ellipsis;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+
+select:hover { border-color: var(--line-2); }
+
+select:focus {
+  outline: none;
+  border-color: var(--gold-line);
+  background-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 4px rgba(232, 201, 143, 0.1);
+}
+
+select:disabled { opacity: 0.45; cursor: default; }
+
+option { color: var(--ink); background: #141a2c; }
+
+@media (max-width: 560px) {
+  .couple-form { grid-template-columns: 1fr; }
+  .couple-form .couple-amp { display: none; }
+  .couple-form .btn { width: 100%; }
+}
+
 /* ---------- Dialog ---------- */
 
 dialog {
